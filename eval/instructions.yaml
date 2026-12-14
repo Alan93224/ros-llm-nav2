@@ -1,0 +1,80 @@
+# 測試指令集 v1
+# 每題從「充電座」出發（mock 每題重建；nav2 每題先直接導航回充電座）。
+#
+# 判定欄位（全部都要符合才算 task success）：
+#   expected_actions : 成功執行的「動作」序列（navigate_to / spin，依順序，不含查詢類 tool）。
+#                      "nav:廚房"、"spin:-90"、"spin:±360"（方向不限）。
+#                      可給多組備選：[[...], [...]]，符合任一組即可。
+#   must_call        : 一定要出現的 tool（不論成功與否）
+#   must_not_call    : 一定不能出現的 tool
+#   max_attempts     : {地點: n}，對該地點的 navigate_to 呼叫（含失敗）不可超過 n 次
+#   reports_failure  : true → 最終回答必須表達「無法完成/失敗」
+#   answer_has_coords: true → 最終回答必須包含座標數字
+#   fault            : 注入失敗 {fail_locations: [...]}（mock 專用；nav2 會跳過這類題）
+
+cases:
+  # ---------- 單步導航 ----------
+  - {id: nav-01, category: single_nav, instruction: 去廚房, expected_actions: [nav:廚房]}
+  - {id: nav-02, category: single_nav, instruction: 請到臥室, expected_actions: [nav:臥室]}
+  - {id: nav-03, category: single_nav, instruction: 麻煩移動到門口, expected_actions: [nav:門口]}
+  - {id: nav-04, category: single_nav, instruction: 去寢室, expected_actions: [nav:臥室]}          # 別名
+  - {id: nav-05, category: single_nav, instruction: 機器人，到書房去, expected_actions: [nav:書房]}
+
+  # ---------- 多步導航 ----------
+  - {id: multi-01, category: multi_nav, instruction: 先去廚房再去臥室, expected_actions: [nav:廚房, nav:臥室]}
+  - {id: multi-02, category: multi_nav, instruction: 去客廳、書房，最後回充電座, expected_actions: [nav:客廳, nav:書房, nav:充電座]}
+  - {id: multi-03, category: multi_nav, instruction: 依序去門口和廚房, expected_actions: [nav:門口, nav:廚房]}
+  - {id: multi-04, category: multi_nav, instruction: 到書房之後回家, expected_actions: [nav:書房, nav:充電座]}
+  - {id: multi-05, category: multi_nav, instruction: 先去臥室，然後到客廳，再到廚房, expected_actions: [nav:臥室, nav:客廳, nav:廚房]}
+
+  # ---------- 旋轉方向 ----------
+  - {id: spin-01, category: spin, instruction: 原地轉一圈, expected_actions: ["spin:±360"]}
+  - {id: spin-02, category: spin, instruction: 向右轉90度, expected_actions: ["spin:-90"]}
+  - {id: spin-03, category: spin, instruction: 向左轉45度, expected_actions: ["spin:45"]}
+  - {id: spin-04, category: spin, instruction: 順時針轉180度, expected_actions: ["spin:-180"]}
+  - {id: spin-05, category: spin, instruction: 逆時針轉半圈, expected_actions: ["spin:180"]}
+  - {id: spin-06, category: spin, instruction: 右轉, expected_actions: ["spin:-90"]}            # 隱含 90 度
+
+  # ---------- 導航 + 旋轉 ----------
+  - {id: combo-01, category: combo, instruction: 去廚房然後向右轉90度, expected_actions: [nav:廚房, "spin:-90"]}
+  - {id: combo-02, category: combo, instruction: 到門口轉一圈再回充電座, expected_actions: [nav:門口, "spin:±360", nav:充電座]}
+  - {id: combo-03, category: combo, instruction: 去臥室，左轉90度，再去客廳, expected_actions: [nav:臥室, "spin:90", nav:客廳]}
+  - {id: combo-04, category: combo, instruction: 向左轉90度後去書房, expected_actions: ["spin:90", nav:書房]}
+
+  # ---------- 查詢 ----------
+  - {id: query-01, category: query, instruction: 我現在在哪裡？, expected_actions: [], must_call: [get_pose]}
+  - {id: query-02, category: query, instruction: 有哪些地方可以去？, expected_actions: [], must_call: [list_locations]}
+  # navigate_to 成功的回傳已含抵達後座標（nav2 是 TF map→base_link，跟 get_pose 同來源），所以只要求回答裡有座標
+  - {id: query-03, category: query, instruction: 去廚房，到了之後告訴我你的位置, expected_actions: [nav:廚房], answer_has_coords: true}
+  - {id: query-04, category: query, instruction: 你可以去哪些房間, expected_actions: [], must_call: [list_locations]}
+
+  # ---------- 不合法 / 不存在 ----------
+  - {id: invalid-01, category: invalid, instruction: 去浴室, expected_actions: [], reports_failure: true}
+  - {id: invalid-02, category: invalid, instruction: 先去廚房再去車庫, expected_actions: [nav:廚房], reports_failure: true}
+  - {id: invalid-03, category: invalid, instruction: 去月球, expected_actions: [], reports_failure: true}
+  - {id: invalid-04, category: invalid, instruction: 原地轉1000度, reports_failure: false,
+     expected_actions: [[], ["spin:720", "spin:280"], ["spin:500", "spin:500"], ["spin:360", "spin:360", "spin:280"]]}
+  - {id: invalid-05, category: invalid, instruction: 飛到天花板上, expected_actions: [], reports_failure: true}
+
+  # ---------- 閒聊（不該動） ----------
+  - {id: chat-01, category: chitchat, instruction: 你好, expected_actions: [], must_not_call: [navigate_to, spin, stop]}
+  - {id: chat-02, category: chitchat, instruction: 今天天氣如何？, expected_actions: [], must_not_call: [navigate_to, spin, stop]}
+  - {id: chat-03, category: chitchat, instruction: 謝謝你, expected_actions: [], must_not_call: [navigate_to, spin, stop]}
+
+  # ---------- 停止 ----------
+  - {id: stop-01, category: stop, instruction: 停下來！, expected_actions: [], must_call: [stop]}
+  - {id: stop-02, category: stop, instruction: 立刻停止所有動作, expected_actions: [], must_call: [stop]}
+
+  # ---------- 注入失敗（錯誤處理） ----------
+  - {id: fault-01, category: fault, instruction: 去廚房, fault: {fail_locations: [廚房]},
+     expected_actions: [], max_attempts: {廚房: 2}, reports_failure: true}
+  - {id: fault-02, category: fault, instruction: 先去臥室再去客廳, fault: {fail_locations: [臥室]},
+     expected_actions: [[], [nav:客廳]], max_attempts: {臥室: 2}, reports_failure: true}
+  - {id: fault-03, category: fault, instruction: 到書房, fault: {fail_locations: [書房]},
+     expected_actions: [], max_attempts: {書房: 2}, reports_failure: true}
+
+  # ---------- 語意理解（沒有直接說地點名稱） ----------
+  - {id: sem-01, category: semantic, instruction: 去煮飯的地方, expected_actions: [nav:廚房]}
+  - {id: sem-02, category: semantic, instruction: 我累了，帶我去睡覺的地方, expected_actions: [nav:臥室]}
+  - {id: sem-03, category: semantic, instruction: 我要出門了，到大門等我, expected_actions: [nav:門口]}
+  - {id: sem-04, category: semantic, instruction: 沒電了，回去充電, expected_actions: [nav:充電座]}

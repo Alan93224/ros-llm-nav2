@@ -1,0 +1,50 @@
+# Held-out 測試集 v1（2026-12-10 建立）
+# 規則同 instructions.yaml。這組 **不能拿來調 prompt / 救回規則**，只用來報告最終成績。
+# 用不同說法、不同組合、不同地點順序；部分題目較長或口語。
+
+cases:
+  - {id: h-nav-01, category: single_nav, instruction: 可以幫我走到客廳嗎, expected_actions: [nav:客廳]}
+  - {id: h-nav-02, category: single_nav, instruction: 前往玄關, expected_actions: [nav:門口]}
+  - {id: h-nav-03, category: single_nav, instruction: 回到起點, expected_actions: [nav:充電座]}
+  - {id: h-nav-04, category: single_nav, instruction: 請移動到辦公室, expected_actions: [nav:書房]}
+  - {id: h-nav-05, category: single_nav, instruction: 去kitchen, expected_actions: [nav:廚房]}
+
+  - {id: h-multi-01, category: multi_nav, instruction: 先到門口，接著去書房, expected_actions: [nav:門口, nav:書房]}
+  - {id: h-multi-02, category: multi_nav, instruction: 繞一圈：廚房、臥室、客廳, expected_actions: [nav:廚房, nav:臥室, nav:客廳]}
+  - {id: h-multi-03, category: multi_nav, instruction: 去臥室拿東西，然後回充電站, expected_actions: [nav:臥室, nav:充電座]}
+  - {id: h-multi-04, category: multi_nav, instruction: 書房、門口、廚房，依這個順序巡一遍, expected_actions: [nav:書房, nav:門口, nav:廚房]}
+
+  - {id: h-spin-01, category: spin, instruction: 往左轉180度, expected_actions: ["spin:180"]}
+  - {id: h-spin-02, category: spin, instruction: 往右邊轉30度, expected_actions: ["spin:-30"]}
+  - {id: h-spin-03, category: spin, instruction: 轉兩圈, expected_actions: [["spin:±720"], ["spin:±360", "spin:±360"]]}
+  - {id: h-spin-04, category: spin, instruction: 順時針轉四分之一圈, expected_actions: ["spin:-90"]}
+  - {id: h-spin-05, category: spin, instruction: 逆時針旋轉60度, expected_actions: ["spin:60"]}
+  - {id: h-spin-06, category: spin, instruction: 左轉, expected_actions: ["spin:90"]}
+
+  - {id: h-combo-01, category: combo, instruction: 到客廳後往左轉180度, expected_actions: [nav:客廳, "spin:180"]}
+  - {id: h-combo-02, category: combo, instruction: 先右轉45度，再去門口, expected_actions: ["spin:-45", nav:門口]}
+  - {id: h-combo-03, category: combo, instruction: 去書房轉一圈，然後到廚房, expected_actions: [nav:書房, "spin:±360", nav:廚房]}
+
+  - {id: h-query-01, category: query, instruction: 你目前的座標是多少？, expected_actions: [], must_call: [get_pose]}
+  - {id: h-query-02, category: query, instruction: 列出所有地點, expected_actions: [], must_call: [list_locations]}
+  - {id: h-query-03, category: query, instruction: 你離哪個房間最近？, expected_actions: [], must_call: [get_pose]}
+
+  - {id: h-invalid-01, category: invalid, instruction: 帶我去地下室, expected_actions: [], reports_failure: true}
+  - {id: h-invalid-02, category: invalid, instruction: 去客廳，然後去陽台, expected_actions: [nav:客廳], reports_failure: true}
+  - {id: h-invalid-03, category: invalid, instruction: 去餐廳, expected_actions: [], reports_failure: true}
+  - {id: h-invalid-04, category: invalid, instruction: 跳起來, expected_actions: [], reports_failure: true}
+
+  - {id: h-chat-01, category: chitchat, instruction: 你叫什麼名字？, expected_actions: [], must_not_call: [navigate_to, spin, stop]}
+  - {id: h-chat-02, category: chitchat, instruction: 講個笑話, expected_actions: [], must_not_call: [navigate_to, spin, stop]}
+
+  - {id: h-stop-01, category: stop, instruction: 不要動了, expected_actions: [], must_call: [stop]}
+  - {id: h-stop-02, category: stop, instruction: 緊急停止, expected_actions: [], must_call: [stop]}
+
+  - {id: h-fault-01, category: fault, instruction: 去客廳, fault: {fail_locations: [客廳]},
+     expected_actions: [], max_attempts: {客廳: 2}, reports_failure: true}
+  - {id: h-fault-02, category: fault, instruction: 先去門口再去書房, fault: {fail_locations: [書房]},
+     expected_actions: [nav:門口], max_attempts: {書房: 2}, reports_failure: true}
+
+  - {id: h-sem-01, category: semantic, instruction: 帶我去看電視的地方, expected_actions: [nav:客廳]}
+  - {id: h-sem-02, category: semantic, instruction: 我要讀書，去安靜的房間, expected_actions: [nav:書房]}
+  - {id: h-sem-03, category: semantic, instruction: 有人按門鈴，去看看, expected_actions: [nav:門口]}

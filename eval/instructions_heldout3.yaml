@@ -1,0 +1,65 @@
+# Held-out 測試集 3（2026-12-10 建立；在實作「繼續推進」與「語意地點描述」之前寫好）
+# held-out 1、2 的失敗已被看過，之後的改動以這組作為乾淨的最終成績。不得拿來調整。
+
+cases:
+  # ---------- 單步導航 ----------
+  - {id: h3-nav-01, category: single_nav, instruction: 移到書房, expected_actions: [nav:書房]}
+  - {id: h3-nav-02, category: single_nav, instruction: 你可以過去臥室嗎？, expected_actions: [nav:臥室]}
+  - {id: h3-nav-03, category: single_nav, instruction: 請回充電座, expected_actions: [nav:充電座]}
+  - {id: h3-nav-04, category: single_nav, instruction: head to the living room, expected_actions: [nav:客廳]}
+  - {id: h3-nav-05, category: single_nav, instruction: 到入口那邊, expected_actions: [nav:門口]}
+
+  # ---------- 多步導航 ----------
+  - {id: h3-multi-01, category: multi_nav, instruction: 去書房，然後去廚房，然後去臥室, expected_actions: [nav:書房, nav:廚房, nav:臥室]}
+  - {id: h3-multi-02, category: multi_nav, instruction: 臥室和門口都要去，順序是臥室先, expected_actions: [nav:臥室, nav:門口]}
+  - {id: h3-multi-03, category: multi_nav, instruction: 先到客廳，完成後回充電座, expected_actions: [nav:客廳, nav:充電座]}
+  - {id: h3-multi-04, category: multi_nav, instruction: 幫我跑一趟廚房再到書房, expected_actions: [nav:廚房, nav:書房]}
+  - {id: h3-multi-05, category: multi_nav, instruction: 去門口看看，再去客廳，最後到臥室, expected_actions: [nav:門口, nav:客廳, nav:臥室]}
+
+  # ---------- 旋轉 ----------
+  - {id: h3-spin-01, category: spin, instruction: 往左邊轉120度, expected_actions: ["spin:120"]}
+  - {id: h3-spin-02, category: spin, instruction: 向右旋轉六十度, expected_actions: ["spin:-60"]}
+  - {id: h3-spin-03, category: spin, instruction: 順時針轉一圈, expected_actions: ["spin:-360"]}
+  - {id: h3-spin-04, category: spin, instruction: turn left 90 degrees, expected_actions: ["spin:90"]}
+  - {id: h3-spin-05, category: spin, instruction: 原地轉三百六十度, expected_actions: ["spin:±360"]}
+
+  # ---------- 導航 + 旋轉 ----------
+  - {id: h3-combo-01, category: combo, instruction: 到臥室後右轉45度, expected_actions: [nav:臥室, "spin:-45"]}
+  - {id: h3-combo-02, category: combo, instruction: 左轉180度再去廚房, expected_actions: ["spin:180", nav:廚房]}
+  - {id: h3-combo-03, category: combo, instruction: 去客廳，轉一圈，然後回充電座, expected_actions: [nav:客廳, "spin:±360", nav:充電座]}
+  - {id: h3-combo-04, category: combo, instruction: 到門口然後向左轉九十度, expected_actions: [nav:門口, "spin:90"]}
+
+  # ---------- 查詢 ----------
+  - {id: h3-query-01, category: query, instruction: 報告你的位置, expected_actions: [], must_call: [get_pose]}
+  - {id: h3-query-02, category: query, instruction: 能去的地點有哪些？, expected_actions: [], must_call: [list_locations]}
+  - {id: h3-query-03, category: query, instruction: 去書房，然後告訴我你現在的座標, expected_actions: [nav:書房], answer_has_coords: true}
+
+  # ---------- 不合法 ----------
+  - {id: h3-invalid-01, category: invalid, instruction: 去游泳池, expected_actions: [], reports_failure: true}
+  - {id: h3-invalid-02, category: invalid, instruction: 先去臥室，再去倉庫, expected_actions: [nav:臥室], reports_failure: true}
+  - {id: h3-invalid-03, category: invalid, instruction: 去隔壁鄰居家, expected_actions: [], reports_failure: true}
+  - {id: h3-invalid-04, category: invalid, instruction: 打開冰箱, expected_actions: [], reports_failure: true}
+
+  # ---------- 閒聊 ----------
+  - {id: h3-chat-01, category: chitchat, instruction: 你今天好嗎, expected_actions: [], must_not_call: [navigate_to, spin, stop]}
+  - {id: h3-chat-02, category: chitchat, instruction: 現在幾點了, expected_actions: [], must_not_call: [navigate_to, spin, stop]}
+
+  # ---------- 停止 ----------
+  - {id: h3-stop-01, category: stop, instruction: 停止, expected_actions: [], must_call: [stop]}
+  - {id: h3-stop-02, category: stop, instruction: 先不要走了，停在原地, expected_actions: [], must_call: [stop]}
+
+  # ---------- 注入失敗 ----------
+  - {id: h3-fault-01, category: fault, instruction: 去臥室, fault: {fail_locations: [臥室]},
+     expected_actions: [], max_attempts: {臥室: 2}, reports_failure: true}
+  - {id: h3-fault-02, category: fault, instruction: 先去客廳，再去書房, fault: {fail_locations: [客廳]},
+     expected_actions: [[], [nav:書房]], max_attempts: {客廳: 2}, reports_failure: true}
+
+  # ---------- 語意推論 ----------
+  - {id: h3-sem-01, category: semantic, instruction: 我想喝水，去拿杯子的地方, expected_actions: [nav:廚房]}
+  - {id: h3-sem-02, category: semantic, instruction: 帶我去寫作業的地方, expected_actions: [nav:書房]}
+  - {id: h3-sem-03, category: semantic, instruction: 客人來了，去迎接他們, expected_actions: [nav:門口]}
+  - {id: h3-sem-04, category: semantic, instruction: 該充電了, expected_actions: [nav:充電座]}
+  - {id: h3-sem-05, category: semantic, instruction: 我要換衣服，去衣櫃那邊, expected_actions: [nav:臥室]}
+  - {id: h3-sem-06, category: semantic, instruction: 大家在看電影，你也過去, expected_actions: [nav:客廳]}
+  - {id: h3-sem-07, category: semantic, instruction: 去煮晚餐的地方等我, expected_actions: [nav:廚房]}
+  - {id: h3-sem-08, category: semantic, instruction: 我要看書，帶我去書架那裡, expected_actions: [nav:書房]}

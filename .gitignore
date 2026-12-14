@@ -1,0 +1,7 @@
+logs/
+__pycache__/
+*.pyc
+eval/results/
+docs/demo/
+sim/home_world.sdf.xacro
+sim/gz_waffle_cam.sdf.xacro

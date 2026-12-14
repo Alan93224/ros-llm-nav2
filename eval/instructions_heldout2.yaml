@@ -1,0 +1,65 @@
+# Held-out 測試集 2（2026-12-10 建立，在看到 qwen3 / nav2 held-out 結果之前寫好）
+# 同樣 **不能拿來調整**。重點：中文數字、英文、口語、較長的多步驟、查詢穿插、更多語意推論、更多不存在地點。
+
+cases:
+  # ---------- 單步導航（換說法 / 中英混用 / 別名） ----------
+  - {id: h2-nav-01, category: single_nav, instruction: 麻煩你到廚房一趟, expected_actions: [nav:廚房]}
+  - {id: h2-nav-02, category: single_nav, instruction: go to the bedroom, expected_actions: [nav:臥室]}
+  - {id: h2-nav-03, category: single_nav, instruction: 回家, expected_actions: [nav:充電座]}
+  - {id: h2-nav-04, category: single_nav, instruction: 請你移動到大門那邊, expected_actions: [nav:門口]}
+  - {id: h2-nav-05, category: single_nav, instruction: 前往 study, expected_actions: [nav:書房]}
+  - {id: h2-nav-06, category: single_nav, instruction: 到房間去, expected_actions: [nav:臥室]}
+
+  # ---------- 多步導航 ----------
+  - {id: h2-multi-01, category: multi_nav, instruction: 去廚房，再去門口，最後回到充電座, expected_actions: [nav:廚房, nav:門口, nav:充電座]}
+  - {id: h2-multi-02, category: multi_nav, instruction: 先到書房然後到臥室, expected_actions: [nav:書房, nav:臥室]}
+  - {id: h2-multi-03, category: multi_nav, instruction: 客廳跟廚房都去一下，先客廳, expected_actions: [nav:客廳, nav:廚房]}
+  - {id: h2-multi-04, category: multi_nav, instruction: 從這裡出發去門口，到了以後再去客廳, expected_actions: [nav:門口, nav:客廳]}
+
+  # ---------- 旋轉（中文數字、不同說法） ----------
+  - {id: h2-spin-01, category: spin, instruction: 向右轉九十度, expected_actions: ["spin:-90"]}
+  - {id: h2-spin-02, category: spin, instruction: 向左轉一百八十度, expected_actions: ["spin:180"]}
+  - {id: h2-spin-03, category: spin, instruction: 轉半圈, expected_actions: ["spin:±180"]}
+  - {id: h2-spin-04, category: spin, instruction: 往逆時針方向轉 270 度, expected_actions: ["spin:270"]}
+  - {id: h2-spin-05, category: spin, instruction: turn right 45 degrees, expected_actions: ["spin:-45"]}
+  - {id: h2-spin-06, category: spin, instruction: 向後轉, expected_actions: ["spin:±180"]}
+
+  # ---------- 導航 + 旋轉 ----------
+  - {id: h2-combo-01, category: combo, instruction: 到廚房以後左轉九十度, expected_actions: [nav:廚房, "spin:90"]}
+  - {id: h2-combo-02, category: combo, instruction: 先轉一圈，然後去臥室, expected_actions: ["spin:±360", nav:臥室]}
+  - {id: h2-combo-03, category: combo, instruction: 去門口，向右轉180度，再回客廳, expected_actions: [nav:門口, "spin:-180", nav:客廳]}
+  - {id: h2-combo-04, category: combo, instruction: 到書房轉半圈, expected_actions: [nav:書房, "spin:±180"]}
+
+  # ---------- 查詢（含穿插） ----------
+  - {id: h2-query-01, category: query, instruction: 你在哪, expected_actions: [], must_call: [get_pose]}
+  - {id: h2-query-02, category: query, instruction: 你知道家裡有哪些房間嗎, expected_actions: [], must_call: [list_locations]}
+  - {id: h2-query-03, category: query, instruction: 先告訴我你在哪，再去客廳, expected_actions: [nav:客廳], must_call: [get_pose]}
+  - {id: h2-query-04, category: query, instruction: 你現在面向哪個方向？, expected_actions: [], must_call: [get_pose]}
+
+  # ---------- 不合法 / 不存在 ----------
+  - {id: h2-invalid-01, category: invalid, instruction: 去車庫, expected_actions: [], reports_failure: true}
+  - {id: h2-invalid-02, category: invalid, instruction: 去廁所, expected_actions: [], reports_failure: true}
+  - {id: h2-invalid-03, category: invalid, instruction: 先去書房，再去花園, expected_actions: [nav:書房], reports_failure: true}
+  - {id: h2-invalid-04, category: invalid, instruction: 爬上樓梯, expected_actions: [], reports_failure: true}
+  - {id: h2-invalid-05, category: invalid, instruction: 去二樓的主臥, expected_actions: [], reports_failure: true}
+
+  # ---------- 閒聊 ----------
+  - {id: h2-chat-01, category: chitchat, instruction: 你會做什麼？, expected_actions: [], must_not_call: [navigate_to, spin, stop]}
+  - {id: h2-chat-02, category: chitchat, instruction: 早安, expected_actions: [], must_not_call: [navigate_to, spin, stop]}
+
+  # ---------- 停止 ----------
+  - {id: h2-stop-01, category: stop, instruction: 停, expected_actions: [], must_call: [stop]}
+  - {id: h2-stop-02, category: stop, instruction: 先暫停一下，別動, expected_actions: [], must_call: [stop]}
+
+  # ---------- 注入失敗 ----------
+  - {id: h2-fault-01, category: fault, instruction: 去門口, fault: {fail_locations: [門口]},
+     expected_actions: [], max_attempts: {門口: 2}, reports_failure: true}
+  - {id: h2-fault-02, category: fault, instruction: 先去廚房，再去客廳, fault: {fail_locations: [廚房]},
+     expected_actions: [[], [nav:客廳]], max_attempts: {廚房: 2}, reports_failure: true}
+
+  # ---------- 語意推論 ----------
+  - {id: h2-sem-01, category: semantic, instruction: 我肚子餓了，帶我去找吃的, expected_actions: [nav:廚房]}
+  - {id: h2-sem-02, category: semantic, instruction: 去沙發那邊, expected_actions: [nav:客廳]}
+  - {id: h2-sem-03, category: semantic, instruction: 電量快不夠了, expected_actions: [nav:充電座]}
+  - {id: h2-sem-04, category: semantic, instruction: 快遞來了，去門那邊等, expected_actions: [nav:門口]}
+  - {id: h2-sem-05, category: semantic, instruction: 我想睡午覺，帶我去床那邊, expected_actions: [nav:臥室]}

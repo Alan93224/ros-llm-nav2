@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <applications>
+    <!-- 虛擬桌面 1920x1080：左邊 RViz，右上機器人攝影機 -->
+    <application title="*RViz*">
+      <decor>no</decor>
+      <position force="yes"><x>0</x><y>0</y></position>
+      <size><width>1280</width><height>1080</height></size>
+    </application>
+    <application title="*mage*">
+      <decor>no</decor>
+      <position force="yes"><x>1280</x><y>0</y></position>
+      <size><width>640</width><height>580</height></size>
+    </application>
+  </applications>
+</openbox_config>

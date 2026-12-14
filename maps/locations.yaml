@@ -1,0 +1,47 @@
+# 語意地點表（tb3_sandbox 地圖，frame: map，單位 m / deg）
+# mock_adapter 與 nav2_adapter 共用。座標都已檢查過在地圖上是空地（半徑 0.3 m 內無障礙）。
+map: tb3_sandbox
+start: 充電座          # 模擬開始時機器人所在地點（tb3_simulation 預設 spawn -2.0, -0.5）
+locations:
+  - name: 充電座
+    aliases: [充電站, 起點, 家, dock, home]
+    x: -2.0
+    y: -0.5
+    yaw: 0
+    description: 機器人的起始位置與充電座
+    keywords: [充電, 電量, 電池, 沒電, 待命]   # 物品 / 活動，給 LLM 做語意推論
+  - name: 廚房
+    aliases: [kitchen]
+    x: 1.5
+    y: 0.5
+    yaw: 0
+    description: 地圖右側上方
+    keywords: [煮飯, 做菜, 吃東西, 餐點, 喝水, 飲料, 冰箱, 爐子, 碗盤, 杯子, 餐具]   # 物品 / 活動，給 LLM 做語意推論
+  - name: 臥室
+    aliases: [房間, 寢室, bedroom]
+    x: 1.75
+    y: -0.5
+    yaw: 0
+    description: 地圖右側下方
+    keywords: [睡覺, 午睡, 休息, 床, 衣櫃, 換衣服, 枕頭]   # 物品 / 活動，給 LLM 做語意推論
+  - name: 客廳
+    aliases: [living room, 中間]
+    x: 0.5
+    y: 0.5
+    yaw: 90
+    description: 地圖中央附近
+    keywords: [沙發, 電視, 看電影, 聊天, 茶几, 家人聚會]   # 物品 / 活動，給 LLM 做語意推論
+  - name: 門口
+    aliases: [大門, 玄關, door, entrance]
+    x: 0.0
+    y: 1.85
+    yaw: 90
+    description: 地圖上方走廊
+    keywords: [門鈴, 快遞, 包裹, 訪客, 客人, 出門, 鞋櫃]   # 物品 / 活動，給 LLM 做語意推論
+  - name: 書房
+    aliases: [study, 辦公室]
+    x: 0.0
+    y: -1.9
+    yaw: -90
+    description: 地圖下方走廊
+    keywords: [讀書, 寫作業, 工作, 電腦, 書桌, 書架, 安靜]   # 物品 / 活動，給 LLM 做語意推論
