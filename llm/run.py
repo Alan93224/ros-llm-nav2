@@ -2,7 +2,7 @@
 
     python3 -m llm.run "去廚房然後轉一圈"                 # mock 機器人
     python3 -m llm.run --adapter nav2 "去臥室"           # 真 Nav2（要先 start_sim.sh、source ROS）
-    python3 -m llm.run -i                                 # 互動模式
+    python3 -m llm.run -i                                 # 互動模式（會記得先前的指令，輸入「清除」重來）
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def main(argv=None):
 
     adapter = make_adapter(a.adapter)
     agent = Agent(ValidatedRobot(adapter), model=a.model, max_steps=a.max_steps,
-                  system_prompt=PROMPTS[a.prompt])
+                  system_prompt=PROMPTS[a.prompt], memory=a.interactive)
     try:
         if a.interactive:
             while True:
@@ -36,6 +36,10 @@ def main(argv=None):
                     break
                 if line in ('', 'q', 'exit', 'quit'):
                     break
+                if line in ('清除', 'reset'):
+                    agent.reset_memory()
+                    print('已清除對話記憶，下一句重新從指令 1 開始')
+                    continue
                 agent.run(line)
         else:
             if not a.instruction:

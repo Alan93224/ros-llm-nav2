@@ -48,12 +48,23 @@ SYSTEM_PROMPT_V3 = SYSTEM_PROMPT_V2 + """
 使用者沒有直接說地點、而是提到物品或活動時（例如「沙發」「想睡覺」「門鈴響了」），依上面的「相關」推論最合適的地點並直接前往；
 只有完全無法對應任何地點時，才回答沒有這個地點。"""
 
+# 對話記憶（互動模式）：附加在 system prompt 後面，評估時不使用
+MEMORY_PROMPT = """
+
+使用者的每一句指令前面都有編號（[指令 1]、[指令 2]…），先前的指令和執行結果都保留在對話中。
+使用者提到先前的指令時（例如「執行第一個指令」「再做一次剛才的」），依編號找出那句指令，把它的所有步驟重新呼叫 tool 執行一遍；
+機器人的位置會改變，不可以因為以前做過就只用文字回答。沒有提到先前的指令時，只處理最新這一句。
+最終回答一律用自然的繁體中文句子，不要輸出 JSON，也不要寫出 [指令 N] 這種編號格式。"""
+
 PROMPTS = {'v1': SYSTEM_PROMPT_V1, 'v2': SYSTEM_PROMPT_V2, 'v3': SYSTEM_PROMPT_V3}
 SYSTEM_PROMPT = SYSTEM_PROMPT_V3
 
 # 「還沒做完就結束」偵測：回答裡說要做下一步，但沒有呼叫 tool
 _INTENT_RE = re.compile(r'接下來|下一步|接著|然後我|我將|我會|將前往|即將|現在讓|現在將|再前往|再去')
 _GAVE_UP_RE = re.compile(r'無法|不能|失敗|未能|找不到|不存在|沒有.{0,4}地點|抱歉|請問|請選擇|請確認')
+# 「已成功前往書房，再前往門口…」是完成回報，不是還有下一步
+_DONE_RE = re.compile(r'^\s*(?:已|成功)')
+_FUTURE_RE = re.compile(r'接下來|下一步|我將|我會|將前往|即將|現在讓|現在將')
 NUDGE_MSG = '（系統提醒）你剛才說還有下一步，但沒有呼叫 tool。如果還有步驟沒完成，請直接呼叫 tool 繼續；如果全部都完成了，請給最終回報。'
 
 # qwen2.5 偶爾會把 tool call 寫在文字裡（<tool_call>{...}</tool_call> 或裸 JSON），Ollama 解析不到。
@@ -161,7 +172,7 @@ class Agent:
     def __init__(self, robot, model: str = 'qwen3:8b-q8_0', *, max_steps: int = 12,
                  temperature: float = 0.0, verbose: bool = True, system_prompt: str = SYSTEM_PROMPT,
                  recover_mode: str = 'all', strip_content_with_calls: bool = True,
-                 nudge_continue: bool = True):
+                 nudge_continue: bool = True, memory: bool = False, memory_turns: int = 15):
         self.robot = robot  # validation.validator.ValidatedRobot
         self.recover_mode = recover_mode  # none | json | all
         # Ollama 的 qwen2.5 模板：assistant 訊息有 content 時會整個略過 tool_calls（{{ if .Content }}…{{ else if .ToolCalls }}），
@@ -173,6 +184,11 @@ class Agent:
         self.verbose = verbose
         if '{locations}' in system_prompt:
             system_prompt = system_prompt.replace('{locations}', robot.adapter.locations.prompt_table())
+        self.memory = memory  # True = 記得先前的指令（互動模式）；False = 每句獨立（評估）
+        self.memory_turns = memory_turns  # 最多保留幾句，避免超過 num_ctx
+        if memory:
+            system_prompt += MEMORY_PROMPT
+        self.reset_memory()
         self.system_prompt = system_prompt
         self.nudge_continue = nudge_continue  # 回答說「接下來…」卻沒呼叫 tool 時，提醒一次
         # qwen3 預設會先「思考」，對工具呼叫幾乎沒幫助又慢，預設關掉
@@ -182,9 +198,23 @@ class Agent:
         if self.verbose:
             print(*a, flush=True)
 
+    def reset_memory(self):
+        self._turns: list[list[dict]] = []  # 每句指令的完整訊息（含 tool call 和結果）
+        self._n_instr = 0
+
     def run(self, instruction: str) -> RunResult:
-        msgs = [{'role': 'system', 'content': self.system_prompt},
-                {'role': 'user', 'content': instruction}]
+        if not self.memory:
+            return self._run(instruction, [], instruction)
+        self._n_instr += 1
+        past = [m for turn in self._turns for m in turn]
+        out = self._run(instruction, past, f'[指令 {self._n_instr}] {instruction}')
+        self._turns.append(out.messages[1 + len(past):])
+        self._turns = self._turns[-self.memory_turns:]
+        return out
+
+    def _run(self, instruction: str, past: list[dict], user_content: str) -> RunResult:
+        msgs = [{'role': 'system', 'content': self.system_prompt}, *past,
+                {'role': 'user', 'content': user_content}]
         out = RunResult(instruction=instruction, final_answer='', messages=msgs)
         self._p(f'\n👤 使用者：{instruction}')
         if hasattr(self.robot, 'begin'):
@@ -225,7 +255,8 @@ class Agent:
             if not calls:
                 text = msg.get('content', '').strip()
                 if (self.nudge_continue and out.nudges == 0 and _INTENT_RE.search(text)
-                        and not _GAVE_UP_RE.search(text)):
+                        and not _GAVE_UP_RE.search(text)
+                        and not (_DONE_RE.search(text) and not _FUTURE_RE.search(text))):
                     out.nudges += 1
                     self._p(f'💭 LLM：{text}')
                     self._p('👉 回答說還有下一步卻沒呼叫 tool，提醒繼續')
